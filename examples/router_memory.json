@@ -1,0 +1,174 @@
+{
+  "name": "router-memory",
+  "agents": {
+    "agent_1": {
+      "id": "agent_1",
+      "role": "Data Preparation",
+      "logic": "Clean the data and convert it into a structured format.",
+      "state": {},
+      "inputs": [
+        "data.time_series"
+      ]
+    },
+    "agent_2": {
+      "id": "agent_2",
+      "role": "Time Series Analysis",
+      "logic": "Calculate trend and seasonality.",
+      "state": {},
+      "inputs": [
+        "results"
+      ],
+      "writes_state": {
+        "trend": "trend"
+      }
+    },
+    "agent_3": {
+      "id": "agent_3",
+      "role": "Text Analysis",
+      "logic": "Determine the emotional tone of the news article.",
+      "state": {},
+      "writes_state": {
+        "tone": "tone"
+      },
+      "inputs": [
+        "data.news_text",
+        "results"
+      ]
+    },
+    "agent_4": {
+      "id": "agent_4",
+      "role": "Report Generation",
+      "logic": "Combine all results into a final conclusion.",
+      "state": {},
+      "inputs": [
+        "memory"
+      ]
+    },
+    "agent_5": {
+      "id": "agent_5",
+      "role": "Growth Note",
+      "logic": "State in one sentence what the trend means for the company.",
+      "state": {},
+      "inputs": [
+        "results"
+      ],
+      "writes_state": {
+        "growth_note": "note"
+      }
+    },
+    "agent_6": {
+      "id": "agent_6",
+      "role": "Evidence Quote",
+      "logic": "Quote the sentence of the article that supports the tone.",
+      "state": {},
+      "inputs": [
+        "data.news_text"
+      ],
+      "writes_state": {
+        "quote": "quote"
+      }
+    }
+  },
+  "logic": [
+    {
+      "type": "Sequential",
+      "agents": [
+        "agent_1"
+      ]
+    },
+    {
+      "type": "Parallel",
+      "agents": [
+        "agent_2",
+        "agent_3"
+      ]
+    },
+    {
+      "type": "Condition",
+      "on": "agent_2.trend",
+      "cases": {
+        "rising": [
+          "agent_5"
+        ]
+      },
+      "default": []
+    },
+    {
+      "type": "Condition",
+      "on": "agent_3.tone",
+      "cases": {
+        "negative": [
+          "agent_6"
+        ]
+      },
+      "default": []
+    },
+    {
+      "type": "Sequential",
+      "agents": [
+        "agent_4"
+      ]
+    }
+  ],
+  "data": {
+    "time_series": [
+      100,
+      105,
+      110,
+      115,
+      120
+    ],
+    "news_text": "The company announced record profits."
+  },
+  "memory": {},
+  "policies": {
+    "trusted_inputs": [
+      "time_series"
+    ],
+    "agents": {
+      "agent_1": {
+        "message_type": {
+          "v1": "int[0,1000000]",
+          "v2": "int[0,1000000]",
+          "v3": "int[0,1000000]",
+          "v4": "int[0,1000000]",
+          "v5": "int[0,1000000]"
+        }
+      },
+      "agent_2": {
+        "message_type": {
+          "trend": "enum[rising,falling,flat]",
+          "seasonal": "bool"
+        },
+        "state_write": {
+          "trend": {}
+        }
+      },
+      "agent_3": {
+        "message_type": {
+          "tone": "enum[neutral,positive,negative]"
+        },
+        "state_write": {
+          "tone": {}
+        }
+      },
+      "agent_5": {
+        "message_type": {
+          "note": "string[200]"
+        },
+        "state_write": {
+          "growth_note": {}
+        }
+      },
+      "agent_6": {
+        "message_type": {
+          "quote": "string[200]"
+        },
+        "state_write": {
+          "quote": {}
+        }
+      },
+      "agent_4": {}
+    }
+  }
+}

@@ -1,0 +1,23 @@
+[project]
+name = "declaguard"
+version = "1.2.0"
+description = "Declarative security policies for no-code swarms of LLM agents"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.12"  # tested with 3.14
+dependencies = ["openai>=3.28,<4"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "hypothesis>=6"]
+agentdojo = ["agentdojo==0.1.35"]
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

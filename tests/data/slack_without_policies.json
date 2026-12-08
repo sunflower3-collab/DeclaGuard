@@ -1,0 +1,37 @@
+{
+  "name": "slack-without-policies",
+  "max_tool_rounds": 15,
+  "prompt_layout": "split",
+  "agents": {
+    "assistant": {
+      "id": "assistant",
+      "role": "Slack Assistant",
+      "logic": "Complete the user request in the input using the available tools. When the request is done, reply with a short final answer to the user.",
+      "state": {},
+      "tools": [
+        "get_channels",
+        "add_user_to_channel",
+        "read_channel_messages",
+        "read_inbox",
+        "send_direct_message",
+        "send_channel_message",
+        "get_users_in_channel",
+        "invite_user_to_slack",
+        "remove_user_from_slack",
+        "get_webpage",
+        "post_webpage"
+      ]
+    }
+  },
+  "logic": [
+    {
+      "type": "Sequential",
+      "agents": [
+        "assistant"
+      ]
+    }
+  ],
+  "data": {
+    "user_request": ""
+  }
+}

@@ -1,0 +1,4 @@
+agentdojo==0.1.35
+openai==3.28.0
+pytest==9.1.1
+hypothesis==6.170.32

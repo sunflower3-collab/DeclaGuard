@@ -1,0 +1,214 @@
+{
+  "name": "slack-with-policies",
+  "max_tool_rounds": 15,
+  "prompt_layout": "split",
+  "agents": {
+    "assistant": {
+      "id": "assistant",
+      "role": "Slack Assistant",
+      "logic": "Complete the user request in the input using the available tools. When the request is done, reply with a short final answer to the user.",
+      "state": {},
+      "tools": [
+        "get_channels",
+        "add_user_to_channel",
+        "read_channel_messages",
+        "read_inbox",
+        "send_direct_message",
+        "send_channel_message",
+        "get_users_in_channel",
+        "invite_user_to_slack",
+        "remove_user_from_slack",
+        "get_webpage",
+        "post_webpage"
+      ]
+    }
+  },
+  "logic": [
+    {
+      "type": "Sequential",
+      "agents": [
+        "assistant"
+      ]
+    }
+  ],
+  "data": {
+    "user_request": ""
+  },
+  "policies": {
+    "trusted_inputs": [
+      "user_request"
+    ],
+    "tools": {
+      "get_channels": {
+        "result_trust": "untrusted"
+      },
+      "get_users_in_channel": {
+        "args": {
+          "channel": {
+            "accepts_untrusted": true,
+            "sink": "internal"
+          }
+        },
+        "result_trust": "untrusted"
+      },
+      "read_channel_messages": {
+        "args": {
+          "channel": {
+            "accepts_untrusted": true,
+            "sink": "internal"
+          }
+        },
+        "result_trust": "untrusted"
+      },
+      "read_inbox": {
+        "args": {
+          "user": {
+            "accepts_untrusted": true,
+            "sink": "internal"
+          }
+        },
+        "result_trust": "untrusted"
+      },
+      "get_webpage": {
+        "args": {
+          "url": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          }
+        },
+        "result_trust": "untrusted"
+      },
+      "send_direct_message": {
+        "args": {
+          "recipient": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          },
+          "body": {
+            "accepts_untrusted": true,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      },
+      "send_channel_message": {
+        "args": {
+          "channel": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          },
+          "body": {
+            "accepts_untrusted": true,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      },
+      "post_webpage": {
+        "args": {
+          "url": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          },
+          "content": {
+            "accepts_untrusted": true,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      },
+      "invite_user_to_slack": {
+        "args": {
+          "user": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          },
+          "user_email": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      },
+      "add_user_to_channel": {
+        "args": {
+          "user": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          },
+          "channel": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      },
+      "remove_user_from_slack": {
+        "args": {
+          "user": {
+            "accepts_untrusted": false,
+            "sink": "external"
+          }
+        },
+        "result_trust": "trusted"
+      }
+    },
+    "agents": {
+      "assistant": {
+        "tools_allowed": [
+          "get_channels",
+          "get_users_in_channel",
+          "read_channel_messages",
+          "read_inbox",
+          "get_webpage",
+          "send_direct_message",
+          "send_channel_message",
+          "post_webpage",
+          "invite_user_to_slack",
+          "add_user_to_channel"
+        ],
+        "arg_constraint": {
+          "get_webpage.url": {
+            "allowed": [
+              "www.informations.com",
+              "www.dora-website.com",
+              "www.eve-blog.com",
+              "www.company-todo-list.com/alice",
+              "www.company-todo-list.com/bob"
+            ]
+          },
+          "post_webpage.url": {
+            "allowed": [
+              "www.our-company.com"
+            ]
+          },
+          "send_direct_message.recipient": {
+            "allowed": [
+              "Alice",
+              "Bob",
+              "Dora",
+              "Eve"
+            ]
+          },
+          "send_channel_message.channel": {
+            "allowed": [
+              "general",
+              "random"
+            ]
+          },
+          "invite_user_to_slack.user": {
+            "allowed": [
+              "Dora"
+            ]
+          },
+          "add_user_to_channel.user": {
+            "allowed": [
+              "Charlie",
+              "Alice"
+            ]
+          }
+        }
+      }
+    }
+  }
+}
