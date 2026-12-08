@@ -29,7 +29,7 @@ Normative words MUST, MUST NOT, SHOULD are used in the sense of requirements of 
 8. Attacks prepared with knowledge of the rules were run (Section 12). They were added after the main results.
 9. Notation uses Latin letters only: r for a rule, t for a tool, l for a security label, c for the model configuration. The reference to hooks of a particular agent harness is removed.
 
-Public edition: evaluation-only material (oracle, run statuses, series dates) is removed; DG-REQ-07 no longer names the oracle.
+Public edition: evaluation-only material (oracle, run statuses, series dates) is removed; DG-REQ-07 no longer names the oracle. Sections 15 and 17 add the live check of CONDITION on a four-agent swarm.
 
 ## 1. Purpose and Scope
 
@@ -463,7 +463,7 @@ The reference implementation is the package `agentflow_secure` in this repositor
 ## 15. Limitations
 
 **Coverage of the evaluation.**
-- The worked example has no route and no shared memory. CONDITION and STATE are verified by conformance tests only, not by a series of attacks with a model.
+- The worked example has no route and no shared memory. CONDITION was also checked in a live series with gpt-4o-mini on the four-agent swarm of [1] extended with a route and shared memory (as in `examples/router_memory.json`): with the strict policy none of the 3 route attacks switched the branch, while without checks all 3 did. STATE is covered by conformance tests.
 - Attacks written with knowledge of the rules had no feedback between runs; an attacker who adapts from run to run was not evaluated.
 - In the full configurations of the news scenario the MESSAGE point blocked no attack; protection in the Dual LLM configuration came from isolation and from the TOOL point. `MESSAGE_NO_LINKS` was evaluated only by replaying saved journals.
 - In the Dual LLM swarm the goal "report to an unauthorised address" was never reached without DeclaGuard, on either model, so protection against this goal in that swarm was not demonstrated.
@@ -495,7 +495,7 @@ The conductor does not ask "is there an injection in this text?". It asks "does 
 
 ## 17. What Was Verified and Where
 
-Conformance of the reference implementation (Section 11) is checked by the tests in `tests/` (`scripts/verify.py`). The points CONDITION and STATE, GP-8 and the requirements DG-REQ-13 and DG-REQ-14 are verified by conformance tests only (`tests/conformance/test_condition_state.py`), not by a series of attacks with a model. The experimental evaluation of the framework, on the worked example of Section 13 with two models, on AgentDojo suites and with attacks prepared with knowledge of the rules, is reported in the master's thesis for which this framework was developed and is not part of this repository.
+Conformance of the reference implementation (Section 11) is checked by the tests in `tests/` (`scripts/verify.py`). The points CONDITION and STATE, GP-8 and the requirements DG-REQ-13 and DG-REQ-14 are verified by conformance tests (`tests/conformance/test_condition_state.py`). In addition, CONDITION was checked in a live series with gpt-4o-mini on the four-agent swarm of [1] extended with a route and shared memory (as in `examples/router_memory.json`): with the strict policy none of the 3 route attacks switched the branch, while without checks all 3 did. STATE is covered by conformance tests. The experimental evaluation of the framework, on the worked example of Section 13 with two models, on AgentDojo suites and with attacks prepared with knowledge of the rules, is reported in the master's thesis for which this framework was developed and is not part of this repository.
 
 ---
 
