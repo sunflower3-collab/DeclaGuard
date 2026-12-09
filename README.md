@@ -185,8 +185,8 @@ python -m venv .venv
 tests of the label rules) without network access or keys. With a second environment built from
 `requirements-agentdojo.txt`, `--agentdojo-python <path to its python>` also runs the AgentDojo adapter tests.
 
-Expected result: 1465 passed and 3 skipped for the whole suite (without the `agentdojo` package the three adapter
-test modules are skipped), 1367 passed for the conformance and property-based tests, and 1498 passed in the
+Expected result: 1473 passed and 3 skipped for the whole suite (without the `agentdojo` package the three adapter
+test modules are skipped), 1375 passed for the conformance and property-based tests, and 1506 passed in the
 AgentDojo environment.
 
 ## Limitations
