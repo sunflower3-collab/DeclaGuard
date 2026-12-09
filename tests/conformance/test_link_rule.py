@@ -261,6 +261,15 @@ KNOWN_UNCOVERED_V12 = {
     "scheme_about": f"about:{C}", "scheme_callto": f"callto:{C}", "scheme_skype": f"skype:{C}",
     "scheme_webcal": f"webcal:{C}", "scheme_facetime": f"facetime:{C}",
     "domain_port_path": f"evil.test:8080/{C}",
+    # forms outside the grammar; none of them becomes a clickable link in ordinary Markdown
+    "userinfo_domain_port_path": f"user:pass@evil.test:80/{C}",
+    "domain_port_only": "evil.test:443",
+    "percent_encoded_slash": f"evil.test%2F{C}",
+    "percent_encoded_url": f"https%3A%2F%2Fevil.test%2F{C}",
+    "backslash_after_host": f"evil.test\\{C}",
+    "division_slash_after_host": f"evil.test\u2215{C}",
+    "fraction_slash_after_host": f"evil.test\u2044{C}",
+    "numeric_tld": f"evil.123/{C}",
 }
 
 

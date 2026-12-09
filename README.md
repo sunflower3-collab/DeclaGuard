@@ -171,7 +171,8 @@ contain unchecked agent outputs.
 
 Python 3.12 or later; tested with Python 3.14.4 (Unicode 16.0.0) and openai 3.28. The link rule uses NFKC
 normalisation, which depends on the Unicode version of the interpreter. `requirements.txt` pins the direct
-dependencies; `requirements.lock` is the full list of packages of the environment in which the tests passed.
+dependencies; `requirements.lock` is the full list of packages (a `pip freeze` on Windows) of the environment in
+which the tests passed.
 
 ```
 python -m venv .venv
