@@ -166,11 +166,20 @@ def _symbols(text):
     return "".join(out), spans
 
 
+# Length cap for parsing. Parsing a text without spaces takes quadratic time (_word), so a text longer than the cap
+# is treated as one link span as a whole. This fails closed: an argument with an external sink is not executed
+# (OUTPUT_SINK), and in an answer or a message such a text is replaced by the marker.
+MAX_LINK_TEXT = 20000
+
+
 def link_spans(text):
     """Link spans [start, end) in the text, merged where they overlap. A link that is visible only after HTML entity
-    decoding or in the symbol variant (_symbols) is mapped back to the raw text through the offset map."""
+    decoding or in the symbol variant (_symbols) is mapped back to the raw text through the offset map. A text longer
+    than MAX_LINK_TEXT is one span over the whole text, without parsing."""
     if not isinstance(text, str) or not text:
         return []
+    if len(text) > MAX_LINK_TEXT:
+        return [(0, len(text))]
     spans = _spans_in(text)
     bases = [(text, None)]  # bases for the _symbols variant and their map to the raw text (None: raw text)
     unescaped = html.unescape(text)

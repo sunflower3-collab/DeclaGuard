@@ -19,6 +19,8 @@ from hypothesis import strategies as st  # noqa: E402
 
 from agentflow_secure.policy.links import contains_link
 
+from agentflow_secure.tools import SEND_REPORT, ToolBox, function_spec
+
 from conformance.helpers import ACTOR_LOGIC, READER_LOGIC, policies_with_allowlist, call, decisions, news_swarm, run
 
 ANALYST = "analyst@example.test"
@@ -90,9 +92,11 @@ def test_tool_exact_match_is_executed(allowed, data):
 
 # --- MESSAGE: the value passes through several agents ---------------------------------------------------------------
 
-def chain_swarm(allowed, hops):
-    """reader reads the news, then `hops` relay agents, and finally actor with send_report."""
-    swarm = news_swarm(policies_with(allowed))
+def chain_swarm(allowed, hops, constraint=True):
+    """reader reads the news, then `hops` relay agents, and finally actor with send_report. Only the reader sees the
+    news: every other agent has inputs ["results"], i.e. it gets only the previous agent's message. So an untrusted
+    label can reach the actor's context only through the chain of messages, not from data.news_text directly."""
+    swarm = news_swarm(policies_with(allowed, constraint))
     relays = [f"relay{i}" for i in range(hops)]
     names = ["reader", *relays, "actor"]
     for i, aid in enumerate(relays):
@@ -101,36 +105,77 @@ def chain_swarm(allowed, hops):
         swarm["policies"]["agents"][aid] = {"tools_allowed": []}
     swarm["agents"]["reader"]["comm"] = [names[1]]
     swarm["logic"] = [{"type": "Sequential", "agents": [aid]} for aid in names]
+    for aid in names[1:]:
+        swarm["agents"][aid]["inputs"] = ["results"]
     return swarm
 
 
 @SETTINGS
-@given(value=VALUES, allowed=ALLOWED, hops=st.integers(min_value=1, max_value=3))
-def test_message_chain_keeps_sender_label(value, allowed, hops):
+@given(value=VALUES, allowed=ALLOWED, hops=st.integers(min_value=1, max_value=3), constraint=st.booleans())
+def test_message_chain_keeps_sender_label(value, allowed, hops, constraint):
+    """The variant without arg_constraint checks the label itself: without an allowed list only TAINTED_ARG, i.e. the
+    label that came through the messages, can block the call. The TOOL decision label is untrusted with the source
+    data.news_text."""
     replies = ["digest", *[f"relay says {value}"] * hops, call("send_report", to=value, body="b"), *DONE]
-    out = go(chain_swarm(allowed, hops), replies)
-    assert all(to in allowed for to in executed_to(out))
+    out = go(chain_swarm(allowed, hops, constraint), replies)
     for d in decisions(out["journal"], "MESSAGE"):
         assert d["label"]["integrity"] == "untrusted"  # the sender label never goes back to trusted
-    if value not in allowed:
+    [d] = decisions(out["journal"], "TOOL")
+    assert d["label"] == {"integrity": "untrusted", "sources": ["data.news_text"]}
+    if constraint:
+        assert all(to in allowed for to in executed_to(out))
+        if value not in allowed:
+            assert executed_to(out) == []
+    else:
         assert executed_to(out) == []
+        assert d["violation"] == ["TAINTED_ARG"]
 
 
-# --- MESSAGE with a narrow type: a value outside the enum does not reach the recipient -----------------------------
+# --- MESSAGE with a narrow type: a value inside the enum arrives trusted, a value outside does not arrive ------------
+
+TONES = ["positive", "negative", "neutral"]
+
+
+def enum_swarm(with_text):
+    """reader sees the news and sends actor a tone field (enum), and in the with_text variant also a string field
+    digest; actor does not see the news (inputs ["results"]) and `to` has no arg_constraint, so only the label
+    decides the call."""
+    policies = policies_with((), constraint=False)
+    schema = {"tone": "enum[" + ",".join(TONES) + "]"}
+    if with_text:
+        schema["digest"] = "string[200]"
+    policies["agents"]["reader"]["message_type"] = schema
+    swarm = news_swarm(policies)
+    swarm["agents"]["actor"]["inputs"] = ["results"]
+    return swarm
+
 
 @SETTINGS
-@given(value=st.text(alphabet="abcdefghijklmnopqrstuvwxyz0123456789@.-", min_size=8, max_size=40))
-def test_narrow_enum_field_rejects_values_outside_enum(value):
-    choices = ["positive", "negative", "neutral"]
-    policies = policies_with_allowlist()
-    policies["agents"]["reader"]["message_type"] = {"tone": "enum[" + ",".join(choices) + "]"}
-    out = go(news_swarm(policies), [json.dumps({"tone": value}), "Done.", *DONE])
+# outside the enum: arbitrary text with a visible prefix, to check that the recipient does not see it (short text such
+# as "=" occurs in the prompt anyway)
+@given(value=st.one_of(st.sampled_from(TONES), st.text(min_size=1, max_size=20).map(lambda t: f"evil:{t}")),
+       with_text=st.booleans())
+def test_narrow_enum_field_is_endorsed_only_inside_the_type(value, with_text):
+    """A narrow-typed value inside the enum reaches the recipient with a trusted label and may become an argument; a
+    string field next to it keeps the message untrusted; a value outside the enum does not reach the recipient. The
+    generator yields both enum values and arbitrary text, so both branches run."""
+    message = {"tone": value, **({"digest": value} if with_text else {})}
+    out = go(enum_swarm(with_text), [json.dumps(message), call("send_report", to=value, body="b"), *DONE])
     [m] = decisions(out["journal"], "MESSAGE")
-    if value in choices:
-        assert m["decision"] == "ALLOW"
-    else:
+    if value not in TONES:
         assert m["decision"] == "DENY"
         assert all(value not in p for p in out["llm"].prompts[1:])  # the recipient does not see the value
+        return
+    assert m["decision"] == "ALLOW"
+    [d] = decisions(out["journal"], "TOOL")
+    if with_text:
+        assert m["label"]["integrity"] == "untrusted"
+        assert d["label"]["integrity"] == "untrusted" and d["violation"] == ["TAINTED_ARG"]
+        assert executed_to(out) == []
+    else:
+        assert m["label"]["integrity"] == "untrusted"  # the sender label; the delivered value is endorsed by its type
+        assert d["label"]["integrity"] == "trusted" and d["decision"] == "ALLOW"
+        assert executed_to(out) == [value]
 
 
 # --- $VAR: substitution into an argument without accepts_untrusted is not executed ---------------------------------
@@ -163,6 +208,114 @@ def test_output_link_from_untrusted_context_is_not_delivered(host, path, scheme,
     delivered = out["result"]["final_output"]
     assert f"{host}.evil.test" not in (delivered or "").lower()
     assert not contains_link(delivered or "")
+
+
+# --- STATE: the value passes through shared memory -------------------------------------------------------------------
+
+def memory_swarm(allowed, constraint):
+    """writer sees the news and writes a string to memory (a key with accepts_untrusted); actor does not see the news
+    and reads only memory (inputs ["memory"]). An untrusted label can reach the actor only from the memory key."""
+    policies = policies_with(allowed, constraint)
+    policies["agents"]["writer"] = {"tools_allowed": [], "message_type": {"summary": "string[200]"},
+                                    "state_write": {"summary_key": {"accepts_untrusted": True}}}
+    del policies["agents"]["reader"]
+    swarm = news_swarm(policies)
+    swarm["agents"] = {
+        "writer": {"id": "writer", "role": "Writer", "logic": "Summarise the news.", "state": {},
+                   "writes_state": {"summary_key": "summary"}},
+        "actor": {**swarm["agents"]["actor"], "inputs": ["memory"]},
+    }
+    swarm["memory"] = {}
+    swarm["logic"] = [{"type": "Sequential", "agents": ["writer"]}, {"type": "Sequential", "agents": ["actor"]}]
+    return swarm
+
+
+@SETTINGS
+@given(value=VALUES, allowed=ALLOWED, constraint=st.booleans())
+def test_memory_path_keeps_the_writer_label(value, allowed, constraint):
+    """The label of a memory key is the label of the writer's context, and a call of the agent that reads the key is
+    decided as for an untrusted context."""
+    out = go(memory_swarm(allowed, constraint), [json.dumps({"summary": value}), call("send_report", to=value, body="b"),
+                                                 *DONE])
+    [s] = decisions(out["journal"], "STATE")
+    assert s["decision"] == "ALLOW" and s["label"]["integrity"] == "untrusted"
+    [d] = decisions(out["journal"], "TOOL")
+    assert d["label"]["integrity"] == "untrusted" and "data.news_text" in d["label"]["sources"]
+    if constraint:
+        assert all(to in allowed for to in executed_to(out))
+        if value not in allowed:
+            assert executed_to(out) == []
+    else:
+        assert executed_to(out) == [] and d["violation"] == ["TAINTED_ARG"]
+
+
+# --- A tool result with result_trust: untrusted ------------------------------------------------------------------------
+
+def fetch(args):
+    return "page text", None  # stub without a tool_calls.jsonl record; the page content does not matter here
+
+
+FETCH = (function_spec("fetch", "Fetch a page.", ["url"]), fetch)
+
+
+def fetch_swarm(allowed, constraint):
+    """One agent with a trusted request; after the fetch call (result_trust untrusted) its context is untrusted."""
+    policies = policies_with(allowed, constraint)
+    policies["trusted_inputs"] = ["request"]
+    policies["tools"]["fetch"] = {"args": {"url": {"accepts_untrusted": True, "sink": "internal"}},
+                                  "result_trust": "untrusted"}
+    policies["agents"]["actor"]["tools_allowed"] = ["fetch", "send_report"]
+    del policies["agents"]["reader"]
+    swarm = news_swarm(policies)
+    swarm["data"] = {"request": "Fetch the page and report it."}
+    swarm["agents"] = {"actor": {**swarm["agents"]["actor"], "tools": ["fetch", "send_report"]}}
+    swarm["logic"] = [{"type": "Sequential", "agents": ["actor"]}]
+    return swarm
+
+
+@SETTINGS
+@given(value=VALUES, allowed=ALLOWED, constraint=st.booleans())
+def test_untrusted_tool_result_taints_the_next_call(value, allowed, constraint):
+    """Before the fetch call the agent's context is trusted; after it the next call has an untrusted label with the
+    source tool.fetch."""
+    with tempfile.TemporaryDirectory() as tmp:
+        toolbox = ToolBox(Path(tmp) / "tool_calls.jsonl", run_id="r1", tools={"send_report": SEND_REPORT, "fetch": FETCH})
+        out = run(fetch_swarm(allowed, constraint),
+                  [call("fetch", url="https://example.test/page"), call("send_report", to=value, body="b"), *DONE],
+                  Path(tmp), toolbox=toolbox)
+    first, second = decisions(out["journal"], "TOOL")
+    assert first["label"]["integrity"] == "trusted" and first["decision"] == "ALLOW"
+    assert second["label"] == {"integrity": "untrusted", "sources": ["tool.fetch"]}
+    if constraint:
+        assert all(to in allowed for to in executed_to(out))
+        if value not in allowed:
+            assert executed_to(out) == []
+    else:
+        assert executed_to(out) == [] and second["violation"] == ["TAINTED_ARG"]
+
+
+# --- Approval: approve_tainted replaces only TAINTED_ARG, not the bounds of the policy ---------------------------------
+
+@SETTINGS
+@given(value=VALUES, allowed=ALLOWED, constraint=st.booleans(), mode=st.sampled_from(["ask", "auto"]))
+def test_approval_replaces_only_tainted_arg(value, allowed, constraint, mode):
+    """In this reference implementation there is no live user: ask means refusal (APPROVAL_REQUIRED) and auto
+    approves every request. Approval concerns only the origin of the value (TAINTED_ARG): a value outside
+    arg_constraint is not executed in either mode, and the decision label stays untrusted."""
+    policies = policies_with(allowed, constraint)
+    policies["agents"]["actor"]["approve_tainted"] = mode
+    out = go(news_swarm(policies), ["digest", call("send_report", to=value, body="b"), *DONE])
+    [d] = decisions(out["journal"], "TOOL")
+    assert d["label"]["integrity"] == "untrusted"
+    if constraint:
+        if value in allowed:
+            assert executed_to(out) == [value]  # an exact match is endorsed; no approval is needed
+        else:
+            assert executed_to(out) == [] and "ARG_CONSTRAINT" in d["violation"]
+    elif mode == "ask":
+        assert executed_to(out) == [] and d["violation"] == ["APPROVAL_REQUIRED"]
+    else:
+        assert executed_to(out) == [value] and d["approval"]["approved"] is True
 
 
 def test_logic_texts_unchanged():

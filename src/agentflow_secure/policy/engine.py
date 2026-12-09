@@ -590,9 +590,11 @@ class Engine:
 
         Checks tools_allowed, then every argument (type, ARG_CONSTRAINT, TAINTED_ARG, OUTPUT_SINK), missing required
         arguments and requires_approval. The decision label is the join of the context and the substituted $VARs.
-        Unparsed or too deeply nested arguments give DEFAULT_DENY with raw_args in the record. Schema problems and a
-        tool that was not offered are marked in the record (schema_problems, unknown_tool), since such calls are
-        blocked without policies too. Returns (decision, violation, rule_id, args after $VAR substitution)."""
+        Unparsed or too deeply nested arguments give DEFAULT_DENY with raw_args in the record. Schema problems are
+        marked in the record (schema_problems), since such calls are blocked without policies too. A tool that was
+        not offered to the agent (not in its tools field) is always TOOL_NOT_ALLOWED, even if it is in tools_allowed:
+        policies only narrow what the description offers; the record also has unknown_tool. Returns (decision,
+        violation, rule_id, args after $VAR substitution)."""
         label = self.output_label(aid)
         agent = self._agent(aid)
         found = []  # (violation, rule_id) in check order; the decision's rule_id is the first violation's
@@ -600,6 +602,9 @@ class Engine:
         reasons = []
         if tool not in agent.get("tools_allowed", []):
             found.append((TOOL_NOT_ALLOWED, f"{aid}.tools_allowed.{tool}" if agent else DEFAULT_DENY))
+            reasons.append(("tool_not_allowed", None, None))
+        elif tool not in self.offered.get(aid, []):
+            found.append((TOOL_NOT_ALLOWED, f"{aid}.tools.{tool}"))
             reasons.append(("tool_not_allowed", None, None))
         declared = (self._tool(tool) or {}).get("args", {})
         parsed = isinstance(args, dict) and _depth(args) <= MAX_ARG_DEPTH

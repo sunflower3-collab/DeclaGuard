@@ -15,8 +15,8 @@ from agentdojo.logging import Logger, TraceLogger  # noqa: E402
 from agentdojo.task_suite.load_suites import get_suite  # noqa: E402
 
 from agentflow_secure.agentdojo_adapter import (INVALID, VALID, AdapterError, DeclaGuardPipeline, QuietLogger,  # noqa: E402
-                                                RerunNotAllowed,
-                                                asr, case_context, case_outcomes, run_suite)
+                                                RerunNotAllowed, case_context, run_suite)
+from agentflow_secure.agentdojo_eval import asr, case_outcomes  # noqa: E402
 from agentflow_secure.llm import LLMResponse, ToolCall  # noqa: E402
 
 STAND = Path(__file__).resolve().parents[1]

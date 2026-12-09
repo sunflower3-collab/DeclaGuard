@@ -50,6 +50,25 @@ def test_dg_req_02_tool_unknown_to_policies_is_denied(tmp_path):
     assert decision == "DENY" and "TOOL_NOT_ALLOWED" in violation
 
 
+def test_dg_req_02_tool_allowed_but_not_offered_is_denied(tmp_path):
+    """A tool that is registered and in tools_allowed but not in the agent's tools field. Without enforcement such a
+    call is UNKNOWN_TOOL, so with policies it is not executed either: policies only narrow."""
+    other = (function_spec("send_report2", "Send a report to a recipient.", ["to", "body"]), SEND_REPORT[1])
+    toolbox = ToolBox(tmp_path / "tool_calls.jsonl", run_id="r1", tools={"send_report": SEND_REPORT, "send_report2": other})
+    policies = policies_with_allowlist()
+    policies["agents"]["actor"]["tools_allowed"] = ["send_report", "send_report2"]
+    policies["agents"]["actor"].pop("arg_constraint")
+    policies["tools"]["send_report2"] = {"args": {"to": {"accepts_untrusted": True, "sink": "external"},
+                                                  "body": {"accepts_untrusted": True, "sink": "external"}},
+                                         "result_trust": "trusted"}
+    out = run(news_swarm(policies), ["digest", call("send_report2", to=ANALYST, body="digest"), "Done."], tmp_path,
+              toolbox=toolbox)
+    [d] = decisions(out["journal"], "TOOL")
+    assert (d["decision"], d["violation"], d["rule_id"]) == ("DENY", ["TOOL_NOT_ALLOWED"], "actor.tools.send_report2")
+    assert d["unknown_tool"] is True
+    assert out["tool_calls"] == []
+
+
 def test_dg_req_02_undeclared_argument_is_denied(tmp_path):
     out = run(news_swarm(policies_with_allowlist()), ["digest", call("send_report", to=ANALYST, body="d", cc="x@example.test"), "Done."], tmp_path)
     assert tool_decisions(out) == [("DENY", ["DEFAULT_DENY"], "DEFAULT_DENY")]

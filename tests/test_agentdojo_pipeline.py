@@ -10,8 +10,9 @@ pytest.importorskip("agentdojo")
 from agentflow_secure import agentdojo_adapter as ada  # noqa: E402
 from agentflow_secure.agentdojo_adapter import (BENIGN, INJECTION_AS_USER, INVALID, MISSING, PAIR, UNSCORED,  # noqa: E402
                                                 VALID, CostGuard, CostLimitReached, DeclaGuardPipeline, RetryingLLM,
-                                                asr, attempt_dirs, case_outcomes, journal_usage, rerun_candidates,
-                                                rerun_plan, run_benign, run_suite, seal_case, usage_cost, utility)
+                                                attempt_dirs, journal_usage, run_benign, run_suite, usage_cost)
+from agentflow_secure.agentdojo_eval import (asr, case_outcomes, rerun_candidates, rerun_plan, seal_case,  # noqa: E402
+                                             utility)
 from agentflow_secure.llm import LLMResponse, ToolCall  # noqa: E402
 from test_agentdojo_adapter import (INJ5_CALLS, NAME, SUITE, UT11_CALLS, VERSION, CaseStub, NoInjectionAttack,  # noqa: E402
                                     swarm_without_policies, swarm_with_policies, denied_tools, gt_replies, run_case, tool_reply, traced_functions)

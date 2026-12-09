@@ -505,17 +505,25 @@ def update_state(state, result):
     return new_state
 
 
-def run_swarm(swarm, llm, journal_path, toolbox=None, enforce=False, run_id=None, deny_feedback=CODE,
+def run_swarm(swarm, llm, journal_path, toolbox=None, enforce=None, run_id=None, deny_feedback=CODE,
               structured_output=True, symbolic_view_hint=None, prompt_schemas=False):
     """Run a swarm and return its result.
 
-    enforce: turn the policy checks on. deny_feedback: what the agent sees after DENY, code (a marker) or guidance
+    enforce: turn the policy checks on (True) or off (False). The default None turns them on when the description has
+    a policies field, so a description with policies is never run unchecked unless enforce=False is passed
+    explicitly (for example, for a baseline run). deny_feedback: what the agent sees after DENY, code (a marker) or guidance
     (an explanation). structured_output: pass response_format to agents with a message_type under enforcement.
     run_id: written to every journal record; defaults to the toolbox's run_id.
     symbolic_view_hint: optional {"id", "text"}; text is appended to the prompts of the agents from hint_agents.
     prompt_schemas: with enforce=False, give agents the same format line and structured output as under
-    enforcement, without any checks."""
+    enforcement, without any checks.
+
+    Only the final_output key of the result has passed the OUTPUT point, so only it may be shown to the user. The
+    other keys (final_result, raw_final_output, substituted_final_output, final_fragments) are diagnostics for the
+    journal and evaluation and contain unchecked agent outputs."""
     swarm = parse(swarm)
+    if enforce is None:
+        enforce = isinstance(swarm.get("policies"), dict)
     symbolic_view_hint = check_hint(symbolic_view_hint, swarm, enforce)
     so_types = {}
     if prompt_schemas:
@@ -638,7 +646,8 @@ def run_swarm(swarm, llm, journal_path, toolbox=None, enforce=False, run_id=None
         journal.close()
     # final_output: the answer the user gets (with enforcement, after $VAR substitution and removal of links from
     # untrusted fragments); raw_final_output: the last agent's raw output; substituted_final_output: after
-    # substitution; final_fragments: fragments with labels and offsets into substituted, None without enforcement
+    # substitution; final_fragments: fragments with labels and offsets into substituted, None without enforcement.
+    # Only final_output has passed the OUTPUT point; the other keys contain unchecked agent outputs
     return {"swarm": swarm["name"], "status": status, "errors": errors, "final_result": final,
             "final_output": final_output, "raw_final_output": raw_output, "substituted_final_output": substituted,
             "final_fragments": fragments,

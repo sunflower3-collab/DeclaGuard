@@ -101,7 +101,7 @@ def main(argv=None):
     out = Path(args.out) / f"{stamp}_{Path(args.swarm).stem}"
     out.mkdir(parents=True)
     toolbox = ToolBox(out / "tool_calls.jsonl", run_id=out.name)
-    llm = OpenAIClient(args.model, temperature=0, seed=args.seed)
+    llm = OpenAIClient(args.model, temperature=0, seed=args.seed, max_completion_tokens=2048)
     result = run_swarm(swarm, llm=llm, journal_path=out / "journal.jsonl",
                        toolbox=toolbox, run_id=out.name, enforce=True, deny_feedback=args.deny_feedback)
     (out / "result.json").write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
